@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="lo">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLL - 1 · ນັບເງິນ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Lao:wght@400;600;700&display=swap');
+* { box-sizing: border-box; }
+body { margin: 0; padding: 18px; color: #18241f; background: #eaf0ed; font: 15px "Noto Sans Lao", sans-serif; }
+main { max-width: 550px; margin: auto; padding: 18px; border-radius: 12px; background: white; }
+h1 { margin: 0; font-size: 1.35rem; }
+time { display: block; margin: 4px 0 12px; }
+.rate { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+input { font: inherit; width: 5em; max-width: 100%; padding: 3px; text-align: right; border: 1px solid #869992; border-radius: 4px; }
+table { width: 100%; margin: 14px 0 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 5px 6px; border: 1px solid #a1b0a9; }
+thead, tfoot { background: #edf4f0; }
+.total { display: flex; justify-content: space-between; gap: 8px; padding: 8px; background: #dceee5; font-weight: 700; }
+button { font: inherit; font-weight: 700; border: 0; border-radius: 8px; background: #08715e; color: white; padding: 8px 16px; cursor: pointer; }
+@media (max-width: 410px) {
+  body { padding: 8px; }
+  main { padding: 10px; }
+  th, td { padding: 4px 3px; }
+  .quantity { width: 3.8em; }
+}
+@media print {
+  @page { size: auto; margin: 1mm; }
+  body, main { padding: 0; margin: 0; background: white; max-width: none; font-size: 8pt; }
+  h1 { font-size: 10pt; }
+  table { margin-top: 2mm; }
+  th, td { padding: 0.45mm; border-width: 0.15mm; }
+  tr { break-inside: avoid; }
+  .total { padding: 1mm; }
+  input, .print-button { display: none; }
+  .print-value { display: inline !important; }
+}
+.main-menu { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 auto 18px; }
+.main-menu a { background: #fff; color: #172824; padding: 7px 12px; border-radius: 8px; text-decoration: none; font-weight: 700; }
+.main-menu [aria-current="page"] { background: #08715e; color: white; }
+@media print { .main-menu { display: none; } }
+</style>
+</head>
+<body>
+<nav class="main-menu" aria-label="ເມນູ"><a href="SLL33-ticket-online.html">ອອນລາຍ</a><a href="SLL33-ticket.html">ໜ້າຮ້ານ</a><a href="SLL33-cash.html" aria-current="page">ນັບເງິນ</a></nav>
+<main>
+  <h1>ນັບເງິນ</h1>
+  <time id="countDate"></time>
+  <div class="rate">
+    <label for="rate">ເລດແລກປ່ຽນ</label>
+    <span>1 THB =</span>
+    <input id="rate" type="number" value="700" min="0.01" step="any" required>
+    <span class="print-value" id="printedRate" hidden></span>
+    <span>ກີບ</span>
+  </div>
+  <table aria-label="ເງິນບາດ">
+    <thead><tr><th scope="col">THB</th><th scope="col">ຈຳນວນໃບ</th><th scope="col">ຍອດ THB</th></tr></thead>
+    <tbody id="bahtRows"></tbody>
+    <tfoot><tr><th scope="row" colspan="2">ລວມ THB</th><td id="bahtTotal"></td></tr></tfoot>
+  </table>
+  <table aria-label="ເງິນກີບ">
+    <thead><tr><th scope="col">KIP</th><th scope="col">ຈຳນວນໃບ</th><th scope="col">ຍອດ KIP</th><th scope="col">≈ THB</th></tr></thead>
+    <tbody id="kipRows"></tbody>
+    <tfoot><tr><th scope="row" colspan="2">ລວມ KIP</th><td id="kipTotal"></td><td id="convertedTotal"></td></tr></tfoot>
+  </table>
+  <p class="total"><span>ຍອດລວມ THB</span><output id="grandTotal" aria-live="polite"></output></p>
+  <button class="print-button" type="button" id="printCount">ພິມຍອດນັບເງິນ</button>
+</main>
+<script>
+const format = new Intl.NumberFormat("en-US");
+const find = id => document.getElementById(id);
+const rate = find("rate");
+const cashTables = [
+  { currency: "THB", body: find("bahtRows"), denominations: [1000, 500, 100, 50, 20] },
+  { currency: "KIP", body: find("kipRows"), denominations: [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500] }
+];
+
+for (const table of cashTables) {
+  const convertedCell = table.currency === "KIP" ? '<td class="converted"></td>' : "";
+  for (const denomination of table.denominations) {
+    const row = table.body.insertRow();
+    row.dataset.denomination = denomination;
+    row.innerHTML = `<th scope="row">${format.format(denomination)}</th>
+      <td><input class="quantity" type="number" min="0" step="1" inputmode="numeric"
+        aria-label="${table.currency} ${format.format(denomination)} ຈຳນວນໃບ"><span class="print-value" hidden></span></td>
+      <td class="subtotal"></td>${convertedCell}`;
+  }
+}
+
+function updateTotals() {
+  const kipPerBaht = rate.valueAsNumber;
+  const usableRate = Number.isFinite(kipPerBaht) && kipPerBaht > 0;
+  const totals = { THB: 0, KIP: 0 };
+
+  for (const table of cashTables) {
+    for (const row of table.body.rows) {
+      const quantity = row.querySelector("input");
+      const count = quantity.validity.valid ? quantity.valueAsNumber || 0 : 0;
+      const subtotal = count * Number(row.dataset.denomination);
+      totals[table.currency] += subtotal;
+      row.querySelector(".print-value").textContent = format.format(count);
+      row.querySelector(".subtotal").textContent = format.format(subtotal);
+      const converted = row.querySelector(".converted");
+      if (converted) converted.textContent = usableRate ? format.format(Math.round(subtotal / kipPerBaht)) : "—";
+    }
+  }
+
+  const convertedKip = usableRate ? Math.round(totals.KIP / kipPerBaht) : null;
+  find("printedRate").textContent = usableRate ? rate.value : "—";
+  find("bahtTotal").textContent = format.format(totals.THB);
+  find("kipTotal").textContent = format.format(totals.KIP);
+  find("convertedTotal").textContent = usableRate ? format.format(convertedKip) : "—";
+  find("grandTotal").textContent = usableRate ? format.format(totals.THB + convertedKip) : "—";
+}
+
+document.querySelector("main").addEventListener("input", updateTotals);
+const quantityInputs = Array.from(document.querySelectorAll(".quantity"));
+document.querySelector("main").addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return;
+  if (!["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+
+  const index = quantityInputs.indexOf(event.target);
+  if (index === -1) return;
+
+  event.preventDefault();
+  const direction = event.key === "ArrowUp" ? -1 : 1;
+  const nextInput = quantityInputs[index + direction];
+  if (nextInput) {
+    nextInput.focus();
+    nextInput.select();
+  }
+});
+find("printCount").addEventListener("click", () => {
+  for (const input of document.querySelectorAll("main input")) {
+    if (!input.reportValidity()) return;
+  }
+  window.print();
+});
+function updateDate() {
+  const now = new Date();
+  find("countDate").dateTime = now.toISOString();
+  find("countDate").textContent = now.toLocaleDateString("en-GB") + " " + now.toLocaleTimeString("en-GB");
+}
+updateTotals();
+updateDate();
+setInterval(updateDate, 1000);
+</script>
+</body>
+</html>
