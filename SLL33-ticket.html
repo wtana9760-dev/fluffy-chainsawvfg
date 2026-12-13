@@ -329,6 +329,10 @@ nameInput.addEventListener("input", () => {
 codeInput.addEventListener("input", () => {
   codeDisplay.textContent = codeInput.value.trim();
 });
+codeInput.addEventListener("click", () => {
+  const code = codeInput.value.trim();
+  if (code) copyText(code, "ຄັດລອກລະຫັດແລ້ວ!");
+});
 amountInput.addEventListener("input", updateCredit);
 updateCredit();
 
