@@ -336,6 +336,19 @@ codeInput.addEventListener("click", () => {
 amountInput.addEventListener("input", updateCredit);
 updateCredit();
 
+nameInput.addEventListener("click", async () => {
+  const previousName = nameInput.value;
+  try {
+    const copiedName = (await navigator.clipboard.readText()).trim();
+    if (copiedName && nameInput.value === previousName && copiedName !== previousName) {
+      nameInput.value = copiedName;
+      updateInfo();
+    }
+  } catch {
+    showToast("ກົດ Ctrl+V ຫຼື ເລືອກ ວາງ ເພື່ອໃສ່ຊື່.");
+  }
+});
+
 nameInput.addEventListener("paste", event => {
   window.setTimeout(() => {
     if (!event.defaultPrevented && nameInput.value.trim()) updateInfo();
